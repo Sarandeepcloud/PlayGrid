@@ -1,0 +1,388 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'sarandeepsinghb@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isNonEmptyString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUser(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'fullName', 'email', 'role', 'status',
+          'preferredSports', 'skillLevel', 'gamesPlayedCount',
+          'gamesHostedCount', 'preferences', 'createdAt', 'lastLoginAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'fullName', 'email', 'photoURL', 'role', 'status',
+          'affiliation', 'bio', 'availability', 'preferredSports',
+          'skillLevel', 'gamesPlayedCount', 'gamesHostedCount',
+          'preferences', 'createdAt', 'lastLoginAt'
+        ])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && isNonEmptyString(data.fullName, 2, 80)
+        && isNonEmptyString(data.email, 3, 160)
+        && (!('photoURL' in data) || isOptionalString(data.photoURL, 500))
+        && data.role in ['player', 'admin']
+        && data.status in ['active', 'deactivated']
+        && (!('affiliation' in data) || isOptionalString(data.affiliation, 100))
+        && (!('bio' in data) || isOptionalString(data.bio, 300))
+        && (!('availability' in data) || data.availability in ['Evenings', 'Weekends', 'Mornings', 'Free Periods', 'Flexible'])
+        && data.preferredSports is list
+        && data.preferredSports.size() <= 6
+        && (data.preferredSports.size() == 0 || data.preferredSports[0] is string)
+        && data.skillLevel in ['Beginner', 'Intermediate', 'Competitive']
+        && data.gamesPlayedCount is number && data.gamesPlayedCount >= 0
+        && data.gamesHostedCount is number && data.gamesHostedCount >= 0
+        && data.preferences is map
+        && data.preferences.keys().hasAll(['notifications', 'theme'])
+        && data.preferences.keys().hasOnly(['notifications', 'theme'])
+        && data.preferences.notifications is bool
+        && data.preferences.theme in ['light', 'dark']
+        && data.createdAt is timestamp
+        && data.lastLoginAt is timestamp;
+    }
+
+    function isValidPlayerProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'fullName', 'preferredSports', 'skillLevel',
+          'status', 'gamesPlayedCount', 'gamesHostedCount', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'fullName', 'photoURL', 'affiliation', 'bio',
+          'availability', 'preferredSports', 'skillLevel', 'status',
+          'gamesPlayedCount', 'gamesHostedCount', 'updatedAt'
+        ])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && isNonEmptyString(data.fullName, 2, 80)
+        && (!('photoURL' in data) || isOptionalString(data.photoURL, 500))
+        && (!('affiliation' in data) || isOptionalString(data.affiliation, 100))
+        && (!('bio' in data) || isOptionalString(data.bio, 300))
+        && (!('availability' in data) || data.availability in ['Evenings', 'Weekends', 'Mornings', 'Free Periods', 'Flexible'])
+        && data.preferredSports is list
+        && data.preferredSports.size() <= 6
+        && (data.preferredSports.size() == 0 || data.preferredSports[0] is string)
+        && data.skillLevel in ['Beginner', 'Intermediate', 'Competitive']
+        && data.status in ['active', 'deactivated']
+        && data.gamesPlayedCount is number && data.gamesPlayedCount >= 0
+        && data.gamesHostedCount is number && data.gamesHostedCount >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data, uid) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && isNonEmptyString(data.grantedBy, 1, 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGame(data, gameId) {
+      return data.keys().hasAll([
+          'gameId', 'hostId', 'hostName', 'sport', 'title',
+          'location', 'dateTime', 'timeWindow', 'durationMinutes',
+          'maxPlayers', 'currentPlayersCount', 'playerIds',
+          'skillLevel', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'gameId', 'hostId', 'hostName', 'hostPhoto', 'sport',
+          'title', 'location', 'dateTime', 'timeWindow',
+          'durationMinutes', 'maxPlayers', 'currentPlayersCount',
+          'playerIds', 'skillLevel', 'convenienceFeeNote',
+          'whatsappLink', 'notes', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.gameId == gameId
+        && isValidId(data.gameId)
+        && isValidId(data.hostId)
+        && isNonEmptyString(data.hostName, 2, 80)
+        && (!('hostPhoto' in data) || isOptionalString(data.hostPhoto, 500))
+        && data.sport in ['Cricket', 'Football', 'Badminton', 'Basketball', 'Volleyball', 'Table Tennis']
+        && isNonEmptyString(data.title, 3, 100)
+        && isNonEmptyString(data.location, 3, 140)
+        && isNonEmptyString(data.dateTime, 10, 40)
+        && data.timeWindow in ['Mornings', 'Free Periods', 'Evenings', 'Weekends']
+        && data.durationMinutes is number && data.durationMinutes >= 15 && data.durationMinutes <= 360
+        && data.maxPlayers is number && data.maxPlayers >= 2 && data.maxPlayers <= 30
+        && data.currentPlayersCount is number && data.currentPlayersCount >= 0 && data.currentPlayersCount <= data.maxPlayers
+        && data.playerIds is list && data.playerIds.size() <= 30 && data.playerIds.size() == data.currentPlayersCount
+        && (data.playerIds.size() == 0 || data.playerIds[0] is string)
+        && data.skillLevel in ['Beginner', 'Intermediate', 'Competitive']
+        && (!('convenienceFeeNote' in data) || isOptionalString(data.convenienceFeeNote, 80))
+        && (!('whatsappLink' in data) || isOptionalString(data.whatsappLink, 200))
+        && (!('notes' in data) || isOptionalString(data.notes, 400))
+        && data.status in ['open', 'full', 'completed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['recipientId', 'senderId', 'type', 'message', 'isRead', 'createdAt'])
+        && data.keys().hasOnly(['recipientId', 'senderId', 'senderName', 'type', 'message', 'gameId', 'isRead', 'createdAt'])
+        && isValidId(data.recipientId)
+        && isValidId(data.senderId)
+        && (!('senderName' in data) || isOptionalString(data.senderName, 80))
+        && data.type in ['game_join', 'game_cancel', 'game_invite', 'system']
+        && isNonEmptyString(data.message, 3, 240)
+        && (!('gameId' in data) || isOptionalString(data.gameId, 128))
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPilotFeedback(data) {
+      return data.keys().hasAll([
+          'userId', 'savedTimeOverWhatsApp', 'rating',
+          'wouldUseAgain', 'willingToPay40INR', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userName', 'gameId', 'savedTimeOverWhatsApp',
+          'rating', 'wouldUseAgain', 'willingToPay40INR', 'comments', 'createdAt'
+        ])
+        && isValidId(data.userId)
+        && (!('userName' in data) || isOptionalString(data.userName, 80))
+        && (!('gameId' in data) || isOptionalString(data.gameId, 128))
+        && data.savedTimeOverWhatsApp is bool
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.wouldUseAgain is bool
+        && data.willingToPay40INR is bool
+        && (!('comments' in data) || isOptionalString(data.comments, 500))
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Private User Accounts (PII isolated to owner & admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming(), userId)
+        && (incoming().role == 'player' || (isBootstrappedAdmin() && incoming().role == 'admin'))
+        && incoming().status == 'active'
+        && incoming().gamesPlayedCount == 0
+        && incoming().gamesHostedCount == 0
+        && incoming().createdAt == request.time
+        && incoming().lastLoginAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && existing().status == 'active'
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'photoURL', 'affiliation', 'bio', 'availability',
+              'preferredSports', 'skillLevel', 'preferences',
+              'gamesPlayedCount', 'gamesHostedCount', 'lastLoginAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // 2. Public Teammate Directory Profiles (Zero PII)
+    match /player_profiles/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.status == 'active';
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidPlayerProfile(incoming(), userId)
+        && incoming().status == 'active'
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidPlayerProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().status == existing().status
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'photoURL', 'affiliation', 'bio', 'availability',
+              'preferredSports', 'skillLevel', 'gamesPlayedCount', 'gamesHostedCount', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // 3. Trusted Admin Markers
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminMarker(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // 4. Sports Games & Matches
+    match /games/{gameId} {
+      allow get: if isValidId(gameId) && resource.data.status in ['open', 'full', 'completed', 'cancelled'];
+      allow list: if resource.data.status in ['open', 'full', 'completed', 'cancelled'];
+
+      allow create: if isValidId(gameId)
+        && isSignedIn()
+        && isValidGame(incoming(), gameId)
+        && incoming().hostId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().currentPlayersCount == 1
+        && incoming().playerIds == [request.auth.uid]
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(gameId)
+        && isSignedIn()
+        && isValidGame(incoming(), gameId)
+        && incoming().gameId == existing().gameId
+        && incoming().hostId == existing().hostId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin override
+          isAdmin()
+          || (
+            // Terminal state lock for non-admins
+            existing().status in ['open', 'full'] && (
+              // Action A: Host edits match details, removes player, completes, or cancels
+              (
+                existing().hostId == request.auth.uid
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'title', 'sport', 'location', 'dateTime', 'timeWindow',
+                  'durationMinutes', 'maxPlayers', 'currentPlayersCount',
+                  'playerIds', 'skillLevel', 'convenienceFeeNote',
+                  'whatsappLink', 'notes', 'status', 'updatedAt'
+                ])
+              )
+              ||
+              // Action B: Player joins an open game atomically
+              (
+                existing().status == 'open'
+                && !(request.auth.uid in existing().playerIds)
+                && existing().currentPlayersCount < existing().maxPlayers
+                && incoming().playerIds.size() == existing().playerIds.size() + 1
+                && incoming().playerIds.hasAll(existing().playerIds)
+                && request.auth.uid in incoming().playerIds
+                && incoming().currentPlayersCount == existing().currentPlayersCount + 1
+                && incoming().status == (incoming().currentPlayersCount >= existing().maxPlayers ? 'full' : 'open')
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'playerIds', 'currentPlayersCount', 'status', 'updatedAt'
+                ])
+              )
+              ||
+              // Action C: Joined player leaves a game atomically (host cannot leave, must cancel)
+              (
+                request.auth.uid in existing().playerIds
+                && request.auth.uid != existing().hostId
+                && incoming().playerIds.size() == existing().playerIds.size() - 1
+                && existing().playerIds.hasAll(incoming().playerIds)
+                && !(request.auth.uid in incoming().playerIds)
+                && incoming().currentPlayersCount == existing().currentPlayersCount - 1
+                && incoming().status == 'open'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'playerIds', 'currentPlayersCount', 'status', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(gameId) && (isAdmin() || (isSignedIn() && existing().hostId == request.auth.uid));
+    }
+
+    // 5. In-App Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (resource.data.recipientId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+
+      allow create: if isValidId(notificationId)
+        && isSignedIn()
+        && isValidNotification(incoming())
+        && incoming().senderId == request.auth.uid
+        && incoming().isRead == false
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidId(notificationId)
+        && isSignedIn()
+        && isValidNotification(incoming())
+        && existing().recipientId == request.auth.uid
+        && incoming().recipientId == existing().recipientId
+        && incoming().senderId == existing().senderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+
+      allow delete: if isValidId(notificationId) && isSignedIn() && (existing().recipientId == request.auth.uid || isAdmin());
+    }
+
+    // 6. Pilot Validation Feedback
+    match /pilot_feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(feedbackId)
+        && isSignedIn()
+        && isValidPilotFeedback(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(feedbackId) && isAdmin();
+    }
+  }
+}

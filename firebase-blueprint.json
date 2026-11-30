@@ -1,0 +1,364 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated PlayGrid player or admin account with private PII and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["player", "admin"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "deactivated"]
+        },
+        "affiliation": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "availability": {
+          "type": "string",
+          "enum": ["Evenings", "Weekends", "Mornings", "Free Periods", "Flexible"]
+        },
+        "preferredSports": {
+          "type": "array",
+          "description": "List of up to 6 preferred sports"
+        },
+        "skillLevel": {
+          "type": "string",
+          "enum": ["Beginner", "Intermediate", "Competitive"]
+        },
+        "gamesPlayedCount": {
+          "type": "number"
+        },
+        "gamesHostedCount": {
+          "type": "number"
+        },
+        "preferences": {
+          "type": "object",
+          "properties": {
+            "notifications": { "type": "boolean" },
+            "theme": { "type": "string", "enum": ["light", "dark"] }
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "fullName", "email", "role", "status", "preferredSports", "skillLevel", "gamesPlayedCount", "gamesHostedCount", "preferences", "createdAt", "lastLoginAt"]
+    },
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Public community directory projection of a player without private PII such as email.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "affiliation": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "availability": {
+          "type": "string",
+          "enum": ["Evenings", "Weekends", "Mornings", "Free Periods", "Flexible"]
+        },
+        "preferredSports": {
+          "type": "array"
+        },
+        "skillLevel": {
+          "type": "string",
+          "enum": ["Beginner", "Intermediate", "Competitive"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "deactivated"]
+        },
+        "gamesPlayedCount": {
+          "type": "number"
+        },
+        "gamesHostedCount": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "fullName", "preferredSports", "skillLevel", "status", "gamesPlayedCount", "gamesHostedCount", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Server-verified admin role marker keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "Game": {
+      "title": "Game",
+      "description": "Community or campus sports match organized by a host.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "hostPhoto": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "sport": {
+          "type": "string",
+          "enum": ["Cricket", "Football", "Badminton", "Basketball", "Volleyball", "Table Tennis"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "location": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 140
+        },
+        "dateTime": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "timeWindow": {
+          "type": "string",
+          "enum": ["Mornings", "Free Periods", "Evenings", "Weekends"]
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "maxPlayers": {
+          "type": "number"
+        },
+        "currentPlayersCount": {
+          "type": "number"
+        },
+        "playerIds": {
+          "type": "array"
+        },
+        "skillLevel": {
+          "type": "string",
+          "enum": ["Beginner", "Intermediate", "Competitive"]
+        },
+        "convenienceFeeNote": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "whatsappLink": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "full", "completed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["gameId", "hostId", "hostName", "sport", "title", "location", "dateTime", "timeWindow", "durationMinutes", "maxPlayers", "currentPlayersCount", "playerIds", "skillLevel", "status", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification for game joins, cancellations, and teammate invites.",
+      "type": "object",
+      "properties": {
+        "recipientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "type": {
+          "type": "string",
+          "enum": ["game_join", "game_cancel", "game_invite", "system"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 240
+        },
+        "gameId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["recipientId", "senderId", "type", "message", "isRead", "createdAt"]
+    },
+    "PilotFeedback": {
+      "title": "PilotFeedback",
+      "description": "MVP validation survey responses evaluating time saved, repeat usage, and ₹40 fee willingness.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "gameId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "savedTimeOverWhatsApp": {
+          "type": "boolean"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "wouldUseAgain": {
+          "type": "boolean"
+        },
+        "willingToPay40INR": {
+          "type": "boolean"
+        },
+        "comments": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "savedTimeOverWhatsApp", "rating", "wouldUseAgain", "willingToPay40INR", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user account records including email PII, role, and preferences."
+    },
+    "/player_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Public directory profiles for teammate discovery without exposing email PII."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted admin role markers for zero-trust RBAC."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/Game" },
+      "description": "Upcoming, live, completed, and cancelled sports matches."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User-scoped notifications for match invites and updates."
+    },
+    "/pilot_feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/PilotFeedback" },
+      "description": "MVP pilot feedback surveys for founder validation."
+    }
+  }
+}

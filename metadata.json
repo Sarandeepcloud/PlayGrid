@@ -1,0 +1,6 @@
+{
+  "name": "PlayGrid",
+  "description": "Community and campus sports player-matching and game-organization platform for students and amateur athletes in Dehradun and beyond.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
