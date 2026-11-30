@@ -24,7 +24,7 @@ export function DashboardPage() {
     resendVerificationEmail,
     refreshAuthUser,
   } = useAuth();
-  const { games, loading } = useGames();
+  const { games, loading, error: gamesError } = useGames();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -354,6 +354,7 @@ export function DashboardPage() {
           <GameFeedSection
             games={games}
             loading={loading}
+            error={gamesError}
             currentUserId={userProfile?.uid}
             busyGameId={busyGameId}
             onJoin={handleJoin}

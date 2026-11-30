@@ -7,6 +7,7 @@ import { GameCard } from './GameCard';
 interface GameFeedSectionProps {
   games: Game[];
   loading: boolean;
+  error?: string | null;
   currentUserId?: string;
   busyGameId?: string | null;
   onJoin?: (game: Game) => void;
@@ -19,6 +20,7 @@ interface GameFeedSectionProps {
 export function GameFeedSection({
   games,
   loading,
+  error,
   currentUserId,
   busyGameId,
   onJoin,
@@ -163,8 +165,18 @@ export function GameFeedSection({
         )}
       </div>
 
-      {/* Grid / Loading Skeleton / Empty State */}
-      {loading ? (
+      {/* Grid / Loading Skeleton / Error / Empty State */}
+      {error ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <p className="font-semibold">Unable to reach Firestore right now</p>
+          <p className="mt-1 text-xs opacity-90">
+            Check your internet connection or disable any browser extension/ad-blocker interfering with Google/Firestore requests, then refresh.
+          </p>
+        </div>
+      ) : loading ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3].map((n) => (
             <div

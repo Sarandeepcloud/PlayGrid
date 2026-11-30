@@ -12,7 +12,7 @@ import { CreateGameModal } from '../components/CreateGameModal';
 
 export function ExplorePage() {
   const { userProfile } = useAuth();
-  const { games, loading } = useGames();
+  const { games, loading, error: gamesError } = useGames();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -65,6 +65,7 @@ export function ExplorePage() {
       <GameFeedSection
         games={games}
         loading={loading}
+        error={gamesError}
         currentUserId={userProfile?.uid}
         busyGameId={busyGameId}
         onJoin={handleJoin}
