@@ -71,17 +71,18 @@ export function subscribeToGames(
   const path = 'games';
   const q = query(
     collection(db, path),
-    where('status', 'in', ['open', 'full', 'completed', 'cancelled']),
-    orderBy('dateTime', 'asc')
+    where('status', 'in', ['open', 'full', 'completed', 'cancelled'])
   );
 
   return onSnapshot(
     q,
     (snapshot) => {
-      const items: Game[] = snapshot.docs.map((d) => ({
-        ...(d.data() as Omit<Game, 'gameId'>),
-        gameId: d.id,
-      }));
+      const items: Game[] = snapshot.docs
+        .map((d) => ({
+          ...(d.data() as Omit<Game, 'gameId'>),
+          gameId: d.id,
+        }))
+        .sort((a, b) => a.dateTime.localeCompare(b.dateTime));
       onData(items);
     },
     (error) => {
@@ -504,6 +505,15 @@ export async function sendGameInvite(
 /**
  * Subscribes to current user's notifications.
  */
+function toMillis(ts: unknown): number {
+  if (!ts) return 0;
+  if (ts instanceof Date) return ts.getTime();
+  if (typeof ts === 'object' && ts !== null && 'toMillis' in ts && typeof (ts as { toMillis: () => number }).toMillis === 'function') {
+    return (ts as { toMillis: () => number }).toMillis();
+  }
+  return 0;
+}
+
 export function subscribeToNotifications(
   userId: string,
   onData: (items: AppNotification[]) => void
@@ -511,17 +521,18 @@ export function subscribeToNotifications(
   const path = 'notifications';
   const q = query(
     collection(db, path),
-    where('recipientId', '==', userId),
-    orderBy('createdAt', 'desc')
+    where('recipientId', '==', userId)
   );
 
   return onSnapshot(
     q,
     (snapshot) => {
-      const items: AppNotification[] = snapshot.docs.map((d) => ({
-        ...(d.data() as Omit<AppNotification, 'id'>),
-        id: d.id,
-      }));
+      const items: AppNotification[] = snapshot.docs
+        .map((d) => ({
+          ...(d.data() as Omit<AppNotification, 'id'>),
+          id: d.id,
+        }))
+        .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
       onData(items);
     },
     (error) => {
