@@ -1,32 +1,62 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import { doc, getDocFromServer, initializeFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import appletConfig from '../../firebase-applet-config.json';
 
-const customProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID;
-const resolvedProjectId = customProjectId || appletConfig.projectId;
+function cleanEnv(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const cleaned = value.trim().replace(/^["']+|["',]+$/g, '').trim();
+  return cleaned || undefined;
+}
+
+const envApiKey = cleanEnv(import.meta.env.VITE_FIREBASE_API_KEY);
+const envAuthDomain = cleanEnv(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN);
+const envProjectId = cleanEnv(import.meta.env.VITE_FIREBASE_PROJECT_ID);
+const envStorageBucket = cleanEnv(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET);
+const envMessagingSenderId = cleanEnv(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID);
+const envAppId = cleanEnv(import.meta.env.VITE_FIREBASE_APP_ID);
+const envMeasurementId = cleanEnv(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID);
+const envDatabaseId = cleanEnv(import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID);
+
+// Only switch away from provisioned appletConfig if a complete matching custom config is provided
+const hasCompleteCustomProject = Boolean(
+  envApiKey && envAuthDomain && envProjectId && envAppId
+);
+
+if (envProjectId && envProjectId !== appletConfig.projectId && !hasCompleteCustomProject) {
+  console.warn(
+    `Partial VITE_FIREBASE_* configuration detected for "${envProjectId}". Using provisioned project "${appletConfig.projectId}" until API_KEY, AUTH_DOMAIN, PROJECT_ID, and APP_ID are all set.`
+  );
+}
+
+const useCustomProject = hasCompleteCustomProject;
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || appletConfig.apiKey,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || appletConfig.authDomain,
-  projectId: resolvedProjectId,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || appletConfig.storageBucket,
-  messagingSenderId:
-    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || appletConfig.messagingSenderId,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || appletConfig.appId,
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || appletConfig.measurementId || undefined,
+  apiKey: useCustomProject ? envApiKey! : appletConfig.apiKey,
+  authDomain: useCustomProject ? envAuthDomain! : appletConfig.authDomain,
+  projectId: useCustomProject ? envProjectId! : appletConfig.projectId,
+  storageBucket: useCustomProject
+    ? envStorageBucket || `${envProjectId}.firebasestorage.app`
+    : appletConfig.storageBucket,
+  messagingSenderId: useCustomProject
+    ? envMessagingSenderId || appletConfig.messagingSenderId
+    : appletConfig.messagingSenderId,
+  appId: useCustomProject ? envAppId! : appletConfig.appId,
+  measurementId: useCustomProject ? envMeasurementId : appletConfig.measurementId || undefined,
 };
 
-const databaseId =
-  import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID ||
-  (customProjectId && customProjectId !== appletConfig.projectId
-    ? '(default)'
-    : appletConfig.firestoreDatabaseId);
+const databaseId = useCustomProject
+  ? envDatabaseId || '(default)'
+  : envDatabaseId || appletConfig.firestoreDatabaseId;
 
 export const app: FirebaseApp = initializeApp(firebaseConfig);
-export const db = getFirestore(app, databaseId);
+export const db = initializeFirestore(
+  app,
+  { experimentalAutoDetectLongPolling: true },
+  databaseId
+);
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 
@@ -35,7 +65,11 @@ if (typeof window !== 'undefined' && firebaseConfig.measurementId) {
   isSupported()
     .then((supported) => {
       if (supported) {
-        analytics = getAnalytics(app);
+        try {
+          analytics = getAnalytics(app);
+        } catch {
+          // Analytics optional
+        }
       }
     })
     .catch(() => {

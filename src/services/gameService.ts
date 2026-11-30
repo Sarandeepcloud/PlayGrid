@@ -5,7 +5,6 @@ import {
   getDocs,
   increment,
   onSnapshot,
-  orderBy,
   query,
   runTransaction,
   serverTimestamp,
@@ -629,13 +628,19 @@ export async function fetchAllUsersAdmin(): Promise<UserProfile[]> {
 
 export async function fetchAllPilotFeedbackAdmin(): Promise<PilotFeedback[]> {
   try {
-    const snap = await getDocs(
-      query(collection(db, 'pilot_feedback'), orderBy('createdAt', 'desc'))
-    );
-    return snap.docs.map((d) => ({
-      ...(d.data() as Omit<PilotFeedback, 'id'>),
-      id: d.id,
-    }));
+    const snap = await getDocs(collection(db, 'pilot_feedback'));
+    return snap.docs
+      .map((d) => ({
+        ...(d.data() as Omit<PilotFeedback, 'id'>),
+        id: d.id,
+      }))
+      .sort((a, b) => {
+        const getMs = (ts: unknown) =>
+          ts && typeof ts === 'object' && 'toMillis' in ts
+            ? (ts as { toMillis: () => number }).toMillis()
+            : 0;
+        return getMs(b.createdAt) - getMs(a.createdAt);
+      });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'pilot_feedback');
   }
